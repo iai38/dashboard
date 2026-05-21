@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ГПР со статусами — активные работы</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{
+    --bg:#0f1419; --panel:#1a2230; --panel-2:#222b3b; --line:#2a3447;
+    --text:#e8edf5; --muted:#8a96aa; --accent:#4f8cff;
+    --ok:#2ecc71; --warn:#f5a623; --bad:#ef4444; --info:#5fb6ff; --soft:#7a8cb0;
+    --th-bg:#172033;
+    --hover-bg:rgba(79,140,255,.05);
+  }
+  body.light{
+    --bg:#f5f7fa; --panel:#ffffff; --panel-2:#eef2f8; --line:#dbe2ec;
+    --text:#1a2230; --muted:#6b7a92; --accent:#3a73d9;
+    --ok:#1f9d52; --warn:#c47d10; --bad:#cf3a3a; --info:#3a85d6; --soft:#7e8da8;
+    --th-bg:#eaeff7;
+    --hover-bg:rgba(58,115,217,.06);
+  }
+  body.light .stbadge.bs{background:rgba(58,115,217,.10);color:#26528f}
+  body.light .stbadge.bs.g-as{background:rgba(125,90,205,.10);color:#5a3da5}
+  body.light .stbadge.bs.g-bl{background:rgba(31,157,82,.10);color:#1a6e3a}
+  body.light .stbadge.bs.g-other{background:var(--panel-2);color:var(--muted)}
+  body.light .contract-pill.yes{background:rgba(31,157,82,.12);color:#1a6e3a}
+  body.light .contract-pill.no{background:rgba(207,58,58,.12);color:#a02828}
+  body.light .ext-link{background:rgba(58,115,217,.10);border-color:rgba(58,115,217,.30);color:#26528f}
+  body.light .ext-link:hover{background:rgba(58,115,217,.18);color:#1a3669}
+  body.light .reset-btn{background:rgba(207,58,58,.10);color:#9a2727;border-color:rgba(207,58,58,.25)}
+  body.light .reset-btn:hover{background:rgba(207,58,58,.18);color:#6e1a1a}
+  body.light .ms-title::before{background:linear-gradient(90deg, var(--ok) 0 50%, var(--warn) 50% 100%)}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1400px;margin:0 auto;padding:24px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+  h1{font-size:22px;margin:0 0 4px 0;font-weight:600}
+  .sub{color:var(--muted);font-size:13px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--panel-2);color:var(--muted);font-size:12px}
+
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .cards.single{grid-template-columns:minmax(220px, 360px)}
+  @media (max-width:1100px){.cards{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:560px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;cursor:pointer;transition:.15s;position:relative}
+  .card:has(.help.hovered), .card:has(.help.open){z-index:30}
+  .card:hover{border-color:var(--accent)}
+  .card.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(79,140,255,.25)}
+  .card .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .card .value{font-size:32px;font-weight:600;margin-top:6px;line-height:1}
+  .card .hint{margin-top:8px;font-size:12px;color:var(--muted)}
+  .card .accent{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:12px 0 0 12px}
+  .c-total .accent{background:var(--accent)}
+  .c-done .accent{background:var(--ok)}
+  .c-progress .accent{background:var(--info)}
+  .c-upcoming .accent{background:var(--soft)}
+  .c-on-time .accent{background:var(--ok)}
+  .c-late .accent{background:var(--bad)}
+  .c-prog-late .accent{background:var(--warn)}
+  .c-delay .accent{background:var(--bad)}
+  .c-slip .accent{background:#ff7ab8}
+  .c-paid .accent{background:#9f7aea}
+
+  .help{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.10);color:var(--muted);font-size:11px;font-weight:600;cursor:help;position:relative;margin-left:6px;vertical-align:1px;line-height:1;user-select:none}
+  .help:hover{background:rgba(255,255,255,.18);color:var(--text)}
+  .help-popover{position:fixed;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:normal;width:260px;line-height:1.45;display:none;z-index:1000;text-align:left;box-shadow:0 6px 16px rgba(0,0,0,.5);white-space:normal}
+  .help.hovered .help-popover, .help.open .help-popover{display:block}
+  .help-popover::before{content:'';position:absolute;left:-12px;right:-12px;top:-12px;bottom:-12px;z-index:-1}
+
+  .row2{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:14px}
+  @media (max-width:1400px){.row2{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:760px){.row2{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:480px){.row2{grid-template-columns:1fr}}
+
+  .panel{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .panel-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}
+  .panel-h h2{font-size:15px;margin:0;font-weight:600}
+  .panel-h .meta{color:var(--muted);font-size:12px}
+  .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chip{padding:5px 12px;border-radius:999px;background:var(--panel-2);color:var(--muted);font-size:12px;border:1px solid transparent;cursor:pointer;user-select:none}
+  .chip:hover{color:var(--text)}
+  .chip.active{border-color:var(--accent);color:var(--text);background:rgba(79,140,255,.12)}
+  .chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .chip[data-st="completed_on_time"] .dot{background:var(--ok)}
+  .chip[data-st="completed_late"] .dot{background:var(--bad)}
+  .chip[data-st="in_progress"] .dot{background:var(--info)}
+  .chip[data-st="in_progress_late"] .dot{background:var(--warn)}
+  .chip[data-st="upcoming"] .dot{background:var(--soft)}
+  .chip[data-st="all"] .dot{background:var(--accent)}
+  input[type=search]{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:7px 12px;border-radius:8px;outline:none;font-size:13px;min-width:240px}
+  input[type=search]:focus{border-color:var(--accent)}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+  th{background:var(--th-bg);color:var(--muted);font-weight:500;text-transform:uppercase;font-size:11px;letter-spacing:.04em;position:sticky;top:0}
+  tbody tr:hover{background:var(--hover-bg)}
+  td.num{color:var(--muted);width:50px}
+  td.dates{white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+  td.dates b{color:var(--text);font-weight:500}
+  .stbadge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--panel-2);white-space:nowrap}
+  .stbadge .dot{width:8px;height:8px;border-radius:50%}
+  .st-completed_on_time{color:#2ecc71}.st-completed_on_time .dot{background:var(--ok)}
+  .st-completed_late{color:#ff6f6f}.st-completed_late .dot{background:var(--bad)}
+  .st-in_progress{color:#5fb6ff}.st-in_progress .dot{background:var(--info)}
+  .st-in_progress_late{color:#f5a623}.st-in_progress_late .dot{background:var(--warn)}
+  .st-upcoming{color:#9aa6bd}.st-upcoming .dot{background:var(--soft)}
+  td.delay{color:var(--bad);font-weight:600;white-space:nowrap}
+  td.delay.neutral{color:var(--muted);font-weight:400}
+  td.paid{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;color:#c4b5fd;font-weight:500}
+  td.paid.zero{color:var(--muted);font-weight:400}
+  th.paid{text-align:right}
+  th.contract{width:120px}
+  td.contract{white-space:nowrap}
+  .contract-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;white-space:nowrap}
+  .contract-pill.yes{background:rgba(46,204,113,.12);color:#7ee2a8}
+  .contract-pill.no{background:rgba(239,68,68,.12);color:#ff9b9b}
+  .contract-pill.empty{background:var(--panel-2);color:var(--muted)}
+  td.comment-col{color:var(--text);font-size:12.5px;max-width:260px;line-height:1.4}
+  td.comment-col.empty{color:var(--muted)}
+  th.comment-col{width:260px}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .table-scroll{max-height:560px;overflow:auto}
+  .footer-note{color:var(--muted);font-size:12px;padding:10px 18px;border-top:1px solid var(--line)}
+
+  .section-title{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:24px 0 10px}
+  .bs-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  @media (max-width:1100px){.bs-grid{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:560px){.bs-grid{grid-template-columns:repeat(2,1fr)}}
+  .bs-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;transition:.15s;position:relative}
+  .bs-card:hover{border-color:var(--accent)}
+  .bs-card.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(79,140,255,.25)}
+  .bs-card .bs-name{font-size:13px;font-weight:600;color:var(--text)}
+  .bs-card .bs-counts{margin-top:6px;color:var(--muted);font-size:12px}
+  .bs-card .bs-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:8px;background:var(--panel-2)}
+  .bs-card .bs-bar > span{display:block;height:100%}
+  .bs-card .bs-bar .b-on{background:var(--ok)}
+  .bs-card .bs-bar .b-late{background:var(--bad)}
+  .bs-card .bs-bar .b-prog{background:var(--info)}
+  .bs-card .bs-bar .b-prog-late{background:var(--warn)}
+  .bs-card .bs-bar .b-upc{background:var(--soft)}
+  .bs-card .bs-delay{margin-top:6px;color:var(--bad);font-size:12px;font-weight:600}
+  .bs-card .bs-delay.zero{color:var(--muted);font-weight:400}
+
+  .stbadge.bs{background:rgba(79,140,255,.12);color:#a8c4ff}
+  .stbadge.bs.g-as{background:rgba(159,122,234,.12);color:#c4b5fd}
+  .stbadge.bs.g-bl{background:rgba(46,204,113,.10);color:#7ee2a8}
+  .stbadge.bs.g-other{background:var(--panel-2);color:var(--muted)}
+  td.bs{white-space:nowrap}
+  th.bs{width:120px}
+
+  select.group-select{background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:6px 10px;border-radius:8px;font-size:13px;outline:none}
+  select.group-select:focus{border-color:var(--accent)}
+
+  .reset-btn{display:none;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(239,68,68,.10);color:#ff8a8a;font-size:12px;border:1px solid rgba(239,68,68,.25);cursor:pointer;user-select:none}
+  .reset-btn:hover{background:rgba(239,68,68,.18);color:#ffb0b0}
+  .reset-btn.visible{display:inline-flex}
+  .reset-btn::before{content:'×';font-size:14px;line-height:1}
+  .section-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 10px}
+  .section-row .section-title{margin:0}
+
+  .ext-link{display:inline-flex;align-items:center;color:#a8c4ff;background:rgba(79,140,255,.10);border:1px solid rgba(79,140,255,.30);padding:5px 12px;border-radius:999px;font-size:12px;text-decoration:none;white-space:nowrap}
+  .ext-link:hover{background:rgba(79,140,255,.18);color:#fff}
+
+  .theme-toggle{background:var(--panel-2);border:1px solid var(--line);color:var(--text);width:32px;height:32px;border-radius:8px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:0}
+  .theme-toggle:hover{border-color:var(--accent);background:var(--panel)}
+
+  /* Compact BS/Type cards when only name is shown */
+  .bs-card .bs-name{font-size:14px;font-weight:600;text-align:center;position:relative;z-index:1}
+  .bs-card{padding:14px 12px;text-align:center;overflow:hidden}
+
+  /* Decorative gradient corner — one tint for BS, another for Types */
+  .bs-card::before{
+    content:'';
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    border-radius:inherit;
+    transition:background .25s ease;
+  }
+  #bsGrid .bs-card::before{
+    background:radial-gradient(200px 130px at 0% 0%, rgba(79,140,255,.34), transparent 65%);
+  }
+  #typesGrid .bs-card::before{
+    background:radial-gradient(200px 130px at 0% 0%, rgba(159,122,234,.34), transparent 65%);
+  }
+  #bsGrid .bs-card:hover::before,
+  #bsGrid .bs-card.active::before{
+    background:radial-gradient(220px 140px at 0% 0%, rgba(79,140,255,.55), transparent 70%);
+  }
+  #typesGrid .bs-card:hover::before,
+  #typesGrid .bs-card.active::before{
+    background:radial-gradient(220px 140px at 0% 0%, rgba(159,122,234,.55), transparent 70%);
+  }
+  body.light #bsGrid .bs-card::before{
+    background:radial-gradient(200px 130px at 0% 0%, rgba(58,115,217,.20), transparent 65%);
+  }
+  body.light #typesGrid .bs-card::before{
+    background:radial-gradient(200px 130px at 0% 0%, rgba(125,90,205,.20), transparent 65%);
+  }
+  body.light #bsGrid .bs-card:hover::before,
+  body.light #bsGrid .bs-card.active::before{
+    background:radial-gradient(220px 140px at 0% 0%, rgba(58,115,217,.35), transparent 70%);
+  }
+  body.light #typesGrid .bs-card:hover::before,
+  body.light #typesGrid .bs-card.active::before{
+    background:radial-gradient(220px 140px at 0% 0%, rgba(125,90,205,.35), transparent 70%);
+  }
+
+  /* Progress chart */
+  .progress-panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:24px}
+  .prog-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .prog-chip{padding:6px 16px;border-radius:999px;background:var(--panel-2);color:var(--muted);font-size:13px;cursor:pointer;border:1px solid transparent;user-select:none;transition:.15s}
+  .prog-chip:hover{color:var(--text)}
+  .prog-chip.active{background:rgba(79,140,255,.15);color:var(--text);border-color:rgba(79,140,255,.4)}
+  body.light .prog-chip.active{background:rgba(58,115,217,.12);border-color:rgba(58,115,217,.40)}
+  .prog-chart{margin:38px 0 28px;position:relative}
+  .prog-dates{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:10px;font-variant-numeric:tabular-nums}
+  .prog-bar{position:relative;width:100%;height:48px;background:var(--panel-2);border-radius:8px;overflow:visible;display:flex;border:1px solid var(--line)}
+  .prog-bar-inner{position:absolute;inset:0;border-radius:7px;overflow:hidden;display:flex}
+  .prog-seg{height:100%;transition:width .5s cubic-bezier(.4,.7,.4,1)}
+  .prog-seg.green{background:linear-gradient(180deg,#34d97d,#2ecc71)}
+  .prog-seg.yellow{background:linear-gradient(180deg,#f5b545,#f5a623)}
+  .prog-seg.red{background:linear-gradient(180deg,#ff6262,#ef4444)}
+  body.light .prog-seg.green{background:linear-gradient(180deg,#2ecc71,#1f9d52)}
+  body.light .prog-seg.yellow{background:linear-gradient(180deg,#f5b545,#c47d10)}
+  body.light .prog-seg.red{background:linear-gradient(180deg,#ef4444,#cf3a3a)}
+  .prog-today{position:absolute;top:-10px;bottom:-10px;width:2px;background:#5fb6ff;z-index:5;pointer-events:none;transition:left .4s cubic-bezier(.4,.7,.4,1)}
+  body.light .prog-today{background:#3a85d6}
+  .prog-today-label{position:absolute;top:-26px;left:50%;transform:translateX(-50%);background:rgba(95,182,255,.15);color:#5fb6ff;border:1px solid rgba(95,182,255,.4);font-size:11px;padding:2px 10px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  body.light .prog-today-label{background:rgba(58,133,214,.12);color:#1a5eb0;border-color:rgba(58,133,214,.4)}
+  .prog-legend{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:760px){.prog-legend{grid-template-columns:1fr}}
+  .prog-stat{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:var(--panel-2);border-radius:10px;border:1px solid var(--line)}
+  .prog-stat .dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex-shrink:0}
+  .prog-stat.done .dot{background:var(--ok)}
+  .prog-stat.prog .dot{background:var(--warn)}
+  .prog-stat.upc .dot{background:var(--bad)}
+  .prog-stat .stat-num{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+  .prog-stat .stat-num small{font-size:12px;font-weight:400;color:var(--muted);margin-left:4px}
+  .prog-stat .stat-label{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .prog-stat .stat-label b{color:var(--text);font-weight:500}
+
+  /* Monthly scale */
+  .prog-scale{position:relative;height:30px;margin-top:6px}
+  .prog-month-tick{position:absolute;top:0;height:100%}
+  .prog-month-tick::before{content:'';position:absolute;top:0;left:0;width:1px;height:5px;background:var(--line)}
+  .prog-month-tick.year-tick::before{height:9px;background:var(--muted)}
+  .prog-month-tick .lbl{position:absolute;top:8px;left:0;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
+  .prog-month-tick.year-tick .lbl{color:var(--text);font-weight:600;font-size:11px;top:10px}
+  @media (max-width:900px){.prog-month-tick:not(.year-tick):nth-child(2n) .lbl{display:none}}
+  @media (max-width:560px){.prog-month-tick:not(.year-tick) .lbl{display:none}}
+
+  .milestones{display:flex;align-items:center;gap:24px;padding:14px 20px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:20px;flex-wrap:wrap}
+  .ms-title{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;padding-right:20px;border-right:1px solid var(--line);white-space:nowrap;display:flex;align-items:center;gap:10px}
+  .ms-title::before{content:'';width:24px;height:3px;border-radius:2px;background:linear-gradient(90deg, var(--ok) 0 50%, var(--warn) 50% 100%)}
+  @media (max-width:760px){.ms-title{border-right:none;padding-right:0;border-bottom:1px solid var(--line);padding-bottom:10px;width:100%}}
+  .ms-items{display:flex;gap:28px;flex-wrap:wrap;flex:1}
+  .ms-item{display:flex;flex-direction:column;gap:3px;min-width:130px}
+  .ms-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .ms-date{font-size:16px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ГПР · активные работы</h1>
+      <div class="sub">ЖК на Советской / Типографий · только незавершённые работы со статусами договоров</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="reset-btn" id="resetTop">Сбросить фильтры</span>
+      <a href="index.html" class="ext-link">← к полному дашборду</a>
+      <button class="theme-toggle" id="themeToggle" title="Переключить тему" aria-label="Переключить тему">🌙</button>
+      <div class="badge" id="todayBadge"></div>
+    </div>
+  </header>
+
+  <div class="milestones">
+    <div class="ms-title">Текущие сроки ввода объекта</div>
+    <div class="ms-items">
+      <div class="ms-item">
+        <span class="ms-label">Окончание СМР</span>
+        <span class="ms-date">05.12.2026</span>
+      </div>
+      <div class="ms-item">
+        <span class="ms-label">Получение ЗОС</span>
+        <span class="ms-date">декабрь 2026</span>
+      </div>
+      <div class="ms-item">
+        <span class="ms-label">Получение РНВ</span>
+        <span class="ms-date">январь 2027</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards single">
+    <div class="card c-total" data-filter="all">
+      <div class="accent"></div>
+      <div class="label">Все работы</div>
+    </div>
+  </div>
+
+  <div class="section-row">
+    <div class="section-title">По блок-секциям</div>
+    <span class="reset-btn" id="resetBs">Сбросить группы</span>
+  </div>
+  <div class="bs-grid" id="bsGrid"></div>
+
+  <div class="section-row">
+    <div class="section-title">По типам работ</div>
+    <span class="reset-btn" id="resetTypes">Сбросить типы</span>
+  </div>
+  <div class="bs-grid" id="typesGrid"></div>
+
+  <div class="panel">
+    <div class="panel-h">
+      <div>
+        <h2 id="listTitle">Все работы</h2>
+        <div class="meta" id="listMeta">—</div>
+      </div>
+      <div class="filters">
+        <input type="search" id="q" placeholder="Поиск по названию…">
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>Работа</th>
+            <th class="bs">БС</th>
+            <th>План: начало → окончание</th>
+            <th>Факт: начало → окончание</th>
+            <th class="contract">Статус договора</th>
+            <th class="comment-col">Комментарий</th>
+          </tr>
+        </thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <div class="footer-note">Прототип. Источник: <code>zhk_na_sovetskoi_tipografij___2026-04-27-14-01 (1).xlsx</code>. Расчёт статусов на дату <span id="todayInline"></span>.</div>
+  </div>
+
+  <div class="section-row" style="margin-top:30px">
+    <div class="section-title">Прогресс строительства</div>
+  </div>
+  <div class="progress-panel">
+    <div class="prog-chips" id="progChips">
+      <span class="prog-chip active" data-bs="Общий">Общий</span>
+      <span class="prog-chip" data-bs="БС 1">БС 1</span>
+      <span class="prog-chip" data-bs="БС 2">БС 2</span>
+      <span class="prog-chip" data-bs="БС 3">БС 3</span>
+      <span class="prog-chip" data-bs="БС 4">БС 4</span>
+      <span class="prog-chip" data-bs="БС 5">БС 5</span>
+      <span class="prog-chip" data-bs="БС 6">БС 6</span>
+    </div>
+
+    <div class="prog-chart">
+      <div class="prog-dates">
+        <span id="progStartDate">—</span>
+        <span id="progEndDate">—</span>
+      </div>
+      <div class="prog-bar">
+        <div class="prog-bar-inner">
+          <div class="prog-seg green" id="progGreen"></div>
+          <div class="prog-seg yellow" id="progYellow"></div>
+          <div class="prog-seg red" id="progRed"></div>
+        </div>
+        <div class="prog-today" id="progToday">
+          <span class="prog-today-label" id="progTodayLabel">сегодня</span>
+        </div>
+      </div>
+      <div class="prog-scale" id="progScale"></div>
+    </div>
+
+    <div class="prog-legend">
+      <div class="prog-stat done">
+        <span class="dot"></span>
+        <div>
+          <div class="stat-num"><span id="progDoneDays">—</span> дн.<small>(<span id="progDonePct">—</span>)</small></div>
+          <div class="stat-label">Завершено — последний факт <b id="progDoneDate">—</b></div>
+        </div>
+      </div>
+      <div class="prog-stat prog">
+        <span class="dot"></span>
+        <div>
+          <div class="stat-num"><span id="progProgDays">—</span> дн.<small>(<span id="progProgPct">—</span>)</small></div>
+          <div class="stat-label">В работе — план до <b id="progProgDate">—</b></div>
+        </div>
+      </div>
+      <div class="prog-stat upc">
+        <span class="dot"></span>
+        <div>
+          <div class="stat-num"><span id="progUpcDays">—</span> дн.<small>(<span id="progUpcPct">—</span>)</small></div>
+          <div class="stat-label">Не начато — план до <b id="progUpcDate">—</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="data" type="application/json">{"today": "2026-05-21", "rows": [{"id": "#1569314", "num": 55, "name": "2.2.1.3.3.1. Ц.эт. на отм. -2.750 БС №3", "duration": 20, "plan_start": "2024-12-20", "plan_end": "2025-01-08", "fact_start": "2025-01-13", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1569193", "num": 72, "name": "2.2.1.4.2.1. Устройство внутренних стен БС №1", "duration": 45, "plan_start": "2025-05-17", "plan_end": "2025-06-30", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569138", "num": 80, "name": "2.2.1.5.1. Внутренняя отделка МОП, технических помещений БС №1", "duration": 30, "plan_start": "2026-05-25", "plan_end": "2026-06-23", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": ["Отделка МОП"]}, {"id": "#1569139", "num": 81, "name": "2.2.1.5.2. Внутренняя отделка МОП, технических помещений БС №2", "duration": 30, "plan_start": "2026-05-25", "plan_end": "2026-06-23", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": ["Отделка МОП"]}, {"id": "#1569140", "num": 82, "name": "2.2.1.5.3. Внутренняя отделка МОП, технических помещений БС №3", "duration": 30, "plan_start": "2026-05-25", "plan_end": "2026-06-23", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": ["Отделка МОП"]}, {"id": "#1569141", "num": 83, "name": "2.2.1.5.4. Внутренняя отделка МОП, технических помещений БС №4", "duration": 30, "plan_start": "2026-05-25", "plan_end": "2026-06-23", "fact_start": "2026-02-11", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": ["Отделка МОП"]}, {"id": "#1569142", "num": 84, "name": "2.2.1.5.5. Внутренняя отделка МОП, технических помещений БС №5", "duration": 30, "plan_start": "2026-05-25", "plan_end": "2026-06-23", "fact_start": "2026-02-11", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": ["Отделка МОП"]}, {"id": "#1569143", "num": 85, "name": "2.2.1.5.6. Внутренняя отделка МОП, технических помещений БС №6", "duration": 30, "plan_start": "2026-05-25", "plan_end": "2026-06-23", "fact_start": "2026-02-11", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": ["Отделка МОП"]}, {"id": "#1569144", "num": 86, "name": "2.2.1.5.7. Внутренняя отделка МОП, технических помещений Подземная а/стоянка", "duration": 30, "plan_start": "2026-06-13", "plan_end": "2026-07-12", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "А/стоянка", "types": ["Отделка МОП"]}, {"id": "#2011133", "num": 95, "name": "2.2.1.6.2. Фасадное (витражное) остекление Подземная а/стоянка", "duration": 3, "plan_start": "2026-10-01", "plan_end": "2026-10-04", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "А/стоянка", "types": ["Фасады"]}, {"id": "#1545604", "num": 141, "name": "2.2.2.1.2.16. (16 этаж) на отм. +45,520", "duration": 14, "plan_start": "2026-05-18", "plan_end": "2026-05-31", "fact_start": "2026-05-20", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1545605", "num": 142, "name": "2.2.2.1.2.17. (МО+ парапеты) на отм. + 49,120", "duration": 10, "plan_start": "2026-06-01", "plan_end": "2026-06-10", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1545654", "num": 191, "name": "2.2.2.1.5.16. (16 этаж) на отм. +45,520", "duration": 19, "plan_start": "2026-05-18", "plan_end": "2026-06-05", "fact_start": "2026-05-19", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1545655", "num": 192, "name": "2.2.2.1.5.17. (МО+ парапеты) на отм. + 49,120", "duration": 11, "plan_start": "2026-06-05", "plan_end": "2026-06-15", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1545668", "num": 205, "name": "2.2.2.1.6.12. (12 этаж) на отм. +33,520", "duration": 14, "plan_start": "2026-05-18", "plan_end": "2026-05-31", "fact_start": "2026-05-19", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1545669", "num": 206, "name": "2.2.2.1.6.13. (МО+ парапеты) на отм. + 37,120", "duration": 10, "plan_start": "2026-06-01", "plan_end": "2026-06-10", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1569116", "num": 209, "name": "2.2.2.2.1. Устройство ограждающих конструкций, внутренних стен и перегородок БС №1", "duration": 104, "plan_start": "2026-06-20", "plan_end": "2026-10-01", "fact_start": "2025-11-10", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569117", "num": 210, "name": "2.2.2.2.2. Устройство ограждающих конструкций, внутренних стен и перегородок БС №2", "duration": 111, "plan_start": "2026-05-03", "plan_end": "2026-08-21", "fact_start": "2025-11-14", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1569118", "num": 211, "name": "2.2.2.2.3. Устройство ограждающих конструкций, внутренних стен и перегородок БС №3", "duration": 138, "plan_start": "2026-03-09", "plan_end": "2026-07-24", "fact_start": "2026-02-11", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1569119", "num": 212, "name": "2.2.2.2.4. Устройство ограждающих конструкций, внутренних стен и перегородок БС №4", "duration": 223, "plan_start": "2026-03-19", "plan_end": "2026-10-27", "fact_start": "2025-11-14", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": []}, {"id": "#1569120", "num": 213, "name": "2.2.2.2.5. Устройство ограждающих конструкций, внутренних стен и перегородок БС №5", "duration": 147, "plan_start": "2026-04-28", "plan_end": "2026-09-21", "fact_start": "2025-11-14", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1569121", "num": 214, "name": "2.2.2.2.6. Устройство ограждающих конструкций, внутренних стен и перегородок БС №6", "duration": 53, "plan_start": "2026-08-05", "plan_end": "2026-09-26", "fact_start": "2026-02-11", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1569122", "num": 215, "name": "2.2.2.2.7. Устройство ограждающих конструкций, внутренних стен и перегородок Подземная а/стоянка", "duration": 30, "plan_start": "2026-06-13", "plan_end": "2026-07-12", "fact_start": "2026-05-19", "fact_end": null, "contract_status": null, "comment": null, "group": "А/стоянка", "types": []}, {"id": "#1545671", "num": 218, "name": "2.2.2.3.2. Устройство кровельного пирога на отм. +49.120 БС №2", "duration": 30, "plan_start": "2026-05-24", "plan_end": "2026-06-22", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1545672", "num": 219, "name": "2.2.2.3.3. Устройство кровельного пирога на отм. +43.120 БС №3", "duration": 30, "plan_start": "2026-05-24", "plan_end": "2026-06-22", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1545674", "num": 221, "name": "2.2.2.3.5. Устройство кровельного пирога на отм. +49.120 БС №5", "duration": 30, "plan_start": "2026-05-05", "plan_end": "2026-06-03", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1545675", "num": 222, "name": "2.2.2.3.6. Устройство кровельного пирога на отм. +37,120 БС №6", "duration": 30, "plan_start": "2026-06-10", "plan_end": "2026-07-09", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#2011132", "num": 223, "name": "2.2.2.3.7. Устройство кровельного пирога Подземная а/стоянка", "duration": 31, "plan_start": "2026-07-01", "plan_end": "2026-07-31", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "А/стоянка", "types": []}, {"id": "#1569123", "num": 226, "name": "2.2.2.4.1. Внутренняя отделка МОП и технических помещений БС №1", "duration": 193, "plan_start": "2026-04-22", "plan_end": "2026-10-31", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 1", "types": ["Отделка МОП"]}, {"id": "#1569124", "num": 227, "name": "2.2.2.4.2. Внутренняя отделка МОП и технических помещений БС №2", "duration": 147, "plan_start": "2026-06-22", "plan_end": "2026-11-15", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 2", "types": ["Отделка МОП"]}, {"id": "#1569125", "num": 228, "name": "2.2.2.4.3. Внутренняя отделка МОП и технических помещений БС №3", "duration": 147, "plan_start": "2026-06-22", "plan_end": "2026-11-15", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 3", "types": ["Отделка МОП"]}, {"id": "#1569126", "num": 229, "name": "2.2.2.4.4. Внутренняя отделка МОП и технических помещений БС №4", "duration": 180, "plan_start": "2026-04-10", "plan_end": "2026-10-06", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 4", "types": ["Отделка МОП"]}, {"id": "#1569127", "num": 230, "name": "2.2.2.4.5. Внутренняя отделка МОП и технических помещений БС №5", "duration": 153, "plan_start": "2026-07-01", "plan_end": "2026-11-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 5", "types": ["Отделка МОП"]}, {"id": "#1569128", "num": 231, "name": "2.2.2.4.6. Внутренняя отделка МОП и технических помещений БС №6", "duration": 145, "plan_start": "2026-07-09", "plan_end": "2026-11-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 6", "types": ["Отделка МОП"]}, {"id": "#1569203", "num": 234, "name": "2.2.2.5.1. Наружная отделка (Фасады) БС №1", "duration": 150, "plan_start": "2026-03-20", "plan_end": "2026-08-16", "fact_start": "2026-03-23", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": ["Фасады"]}, {"id": "#1569204", "num": 235, "name": "2.2.2.5.2. Наружная отделка (Фасады) БС №2", "duration": 160, "plan_start": "2026-06-22", "plan_end": "2026-11-28", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 2", "types": ["Фасады"]}, {"id": "#1569205", "num": 236, "name": "2.2.2.5.3. Наружная отделка (Фасады) БС №3", "duration": 150, "plan_start": "2026-06-22", "plan_end": "2026-11-18", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 3", "types": ["Фасады"]}, {"id": "#1569206", "num": 237, "name": "2.2.2.5.4. Наружная отделка (Фасады) БС №4", "duration": 150, "plan_start": "2026-03-11", "plan_end": "2026-08-07", "fact_start": "2026-03-23", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": ["Фасады"]}, {"id": "#1569207", "num": 238, "name": "2.2.2.5.5. Наружная отделка (Фасады) БС №5", "duration": 160, "plan_start": "2026-06-03", "plan_end": "2026-11-09", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 5", "types": ["Фасады"]}, {"id": "#1569208", "num": 239, "name": "2.2.2.5.6. Наружная отделка (Фасады) БС №6", "duration": 150, "plan_start": "2026-07-09", "plan_end": "2026-12-05", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 6", "types": ["Фасады"]}, {"id": "#1569209", "num": 242, "name": "2.2.2.6.1.1. Оконное остекление БС №1", "duration": 100, "plan_start": "2026-03-15", "plan_end": "2026-06-22", "fact_start": "2026-03-23", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569210", "num": 243, "name": "2.2.2.6.1.2. Оконное остекление БС №2", "duration": 82, "plan_start": "2026-06-20", "plan_end": "2026-09-09", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 2", "types": []}, {"id": "#1569211", "num": 244, "name": "2.2.2.6.1.3. Оконное остекление БС №3", "duration": 41, "plan_start": "2026-06-20", "plan_end": "2026-07-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 3", "types": []}, {"id": "#1569212", "num": 245, "name": "2.2.2.6.1.4. Оконное остекление БС №4", "duration": 100, "plan_start": "2026-03-15", "plan_end": "2026-06-22", "fact_start": "2026-03-23", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": []}, {"id": "#1569213", "num": 246, "name": "2.2.2.6.1.5. Оконное остекление БС №5", "duration": 77, "plan_start": "2026-07-01", "plan_end": "2026-09-15", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 5", "types": []}, {"id": "#1569214", "num": 247, "name": "2.2.2.6.1.6. Оконное остекление БС №6", "duration": 90, "plan_start": "2026-05-30", "plan_end": "2026-08-27", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 6", "types": []}, {"id": "#1569215", "num": 249, "name": "2.2.2.6.2.1. Фасадное (витражное) остекление БС №1", "duration": 104, "plan_start": "2026-07-20", "plan_end": "2026-10-31", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 1", "types": ["Фасады"]}, {"id": "#1569216", "num": 250, "name": "2.2.2.6.2.2. Фасадное (витражное) остекление БС №2", "duration": 162, "plan_start": "2026-06-22", "plan_end": "2026-11-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 2", "types": ["Фасады"]}, {"id": "#1569217", "num": 251, "name": "2.2.2.6.2.3. Фасадное (витражное) остекление БС №3", "duration": 162, "plan_start": "2026-06-22", "plan_end": "2026-11-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 3", "types": ["Фасады"]}, {"id": "#1569218", "num": 252, "name": "2.2.2.6.2.4. Фасадное (витражное) остекление БС №4", "duration": 160, "plan_start": "2026-03-11", "plan_end": "2026-08-17", "fact_start": "2026-05-13", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": ["Фасады"]}, {"id": "#1569219", "num": 253, "name": "2.2.2.6.2.5. Фасадное (витражное) остекление БС №5", "duration": 145, "plan_start": "2026-07-09", "plan_end": "2026-11-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 5", "types": ["Фасады"]}, {"id": "#1569220", "num": 254, "name": "2.2.2.6.2.6. Фасадное (витражное) остекление БС №6", "duration": 145, "plan_start": "2026-07-09", "plan_end": "2026-11-30", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 6", "types": ["Фасады"]}, {"id": "#1569222", "num": 256, "name": "2.2.2.6.3.1. Установка дверей БС №1", "duration": 41, "plan_start": "2026-06-30", "plan_end": "2026-08-09", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 1", "types": []}, {"id": "#1569223", "num": 257, "name": "2.2.2.6.3.2. Установка дверей БС №2", "duration": 70, "plan_start": "2026-07-22", "plan_end": "2026-09-29", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 2", "types": []}, {"id": "#1569224", "num": 258, "name": "2.2.2.6.3.3. Установка дверей БС №3", "duration": 60, "plan_start": "2026-07-22", "plan_end": "2026-09-19", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 3", "types": []}, {"id": "#1569225", "num": 259, "name": "2.2.2.6.3.4. Установка дверей БС №4", "duration": 29, "plan_start": "2026-06-30", "plan_end": "2026-07-28", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 4", "types": []}, {"id": "#1569226", "num": 260, "name": "2.2.2.6.3.5. Установка дверей БС №5", "duration": 70, "plan_start": "2026-07-03", "plan_end": "2026-09-10", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 5", "types": []}, {"id": "#1569227", "num": 261, "name": "2.2.2.6.3.6. Установка дверей БС №6", "duration": 55, "plan_start": "2026-08-08", "plan_end": "2026-10-01", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "БС 6", "types": []}, {"id": "#1569228", "num": 264, "name": "2.4.1.1. Вертикальный транспорт БС№1", "duration": 180, "plan_start": "2026-04-15", "plan_end": "2026-10-11", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": "28.05 приедут лифты", "group": "БС 1", "types": []}, {"id": "#1569230", "num": 265, "name": "2.4.1.2. Вертикальный транспорт БС№2", "duration": 180, "plan_start": "2026-05-19", "plan_end": "2026-11-14", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": "28.05 приедут лифты", "group": "БС 2", "types": []}, {"id": "#1569231", "num": 266, "name": "2.4.1.3. Вертикальный транспорт БС№3", "duration": 180, "plan_start": "2026-05-07", "plan_end": "2026-11-02", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": "28.05 приедут лифты", "group": "БС 3", "types": []}, {"id": "#1569232", "num": 267, "name": "2.4.1.4. Вертикальный транспорт БС№4", "duration": 180, "plan_start": "2026-04-15", "plan_end": "2026-10-11", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": "28.05 приедут лифты", "group": "БС 4", "types": []}, {"id": "#1569233", "num": 268, "name": "2.4.1.5. Вертикальный транспорт БС№5", "duration": 180, "plan_start": "2026-04-25", "plan_end": "2026-10-21", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": "28.05 приедут лифты", "group": "БС 5", "types": []}, {"id": "#1569234", "num": 269, "name": "2.4.1.6. Вертикальный транспорт БС№6", "duration": 180, "plan_start": "2026-06-05", "plan_end": "2026-12-01", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": "28.05 приедут лифты", "group": "БС 6", "types": []}, {"id": "#1569235", "num": 272, "name": "2.4.2.1.1. Водопровод (ХВС, ГВС) БС №1", "duration": 130, "plan_start": "2026-03-30", "plan_end": "2026-08-06", "fact_start": "2025-12-08", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569236", "num": 273, "name": "2.4.2.1.2. Водопровод (ХВС, ГВС) БС №2", "duration": 150, "plan_start": "2026-03-30", "plan_end": "2026-08-26", "fact_start": "2025-12-08", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1569237", "num": 274, "name": "2.4.2.1.3. Водопровод (ХВС, ГВС) БС №3", "duration": 130, "plan_start": "2026-03-30", "plan_end": "2026-08-06", "fact_start": "2025-12-08", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1569238", "num": 275, "name": "2.4.2.1.4. Водопровод (ХВС, ГВС) БС №4", "duration": 130, "plan_start": "2026-03-30", "plan_end": "2026-08-06", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": []}, {"id": "#1569239", "num": 276, "name": "2.4.2.1.5. Водопровод (ХВС, ГВС) БС №5", "duration": 150, "plan_start": "2026-03-30", "plan_end": "2026-08-26", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1569240", "num": 277, "name": "2.4.2.1.6. Водопровод (ХВС, ГВС) БС №6", "duration": 120, "plan_start": "2026-07-17", "plan_end": "2026-11-13", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1569255", "num": 278, "name": "2.4.2.1.7. Водопровод (ХВС, ГВС) Подземная а/стоянка", "duration": 100, "plan_start": "2026-01-10", "plan_end": "2026-04-19", "fact_start": "2026-02-17", "fact_end": null, "contract_status": null, "comment": null, "group": "А/стоянка", "types": []}, {"id": "#1569241", "num": 280, "name": "2.4.2.2.1. Канализация (бытовая, ливневая) БС №1", "duration": 140, "plan_start": "2026-02-02", "plan_end": "2026-06-21", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569242", "num": 281, "name": "2.4.2.2.2. Канализация (бытовая, ливневая) БС №2", "duration": 160, "plan_start": "2026-02-02", "plan_end": "2026-07-11", "fact_start": "2026-02-12", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1569243", "num": 282, "name": "2.4.2.2.3. Канализация (бытовая, ливневая) БС №3", "duration": 140, "plan_start": "2026-02-02", "plan_end": "2026-06-21", "fact_start": "2026-02-12", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1569244", "num": 283, "name": "2.4.2.2.4. Канализация (бытовая, ливневая) БС №4", "duration": 140, "plan_start": "2026-02-02", "plan_end": "2026-06-21", "fact_start": "2026-02-12", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": []}, {"id": "#1569245", "num": 284, "name": "2.4.2.2.5. Канализация (бытовая, ливневая) БС №5", "duration": 160, "plan_start": "2026-02-02", "plan_end": "2026-07-11", "fact_start": "2026-02-12", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1569246", "num": 285, "name": "2.4.2.2.6. Канализация (бытовая, ливневая) БС №6", "duration": 120, "plan_start": "2026-06-14", "plan_end": "2026-10-11", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1569256", "num": 289, "name": "2.4.3.1.1. Внутренние сети теплоснабжения БС №1", "duration": 140, "plan_start": "2026-04-12", "plan_end": "2026-08-29", "fact_start": "2025-12-02", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": ["Отопление"]}, {"id": "#1569257", "num": 290, "name": "2.4.3.1.2. Внутренние сети теплоснабжения БС №2", "duration": 160, "plan_start": "2026-06-10", "plan_end": "2026-11-16", "fact_start": "2025-12-02", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": ["Отопление"]}, {"id": "#1569258", "num": 291, "name": "2.4.3.1.3. Внутренние сети теплоснабжения БС №3", "duration": 140, "plan_start": "2026-05-20", "plan_end": "2026-10-06", "fact_start": "2025-12-02", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": ["Отопление"]}, {"id": "#1569259", "num": 292, "name": "2.4.3.1.4. Внутренние сети теплоснабжения БС №4", "duration": 140, "plan_start": "2026-04-12", "plan_end": "2026-08-29", "fact_start": "2025-11-27", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": ["Отопление"]}, {"id": "#1569260", "num": 293, "name": "2.4.3.1.5. Внутренние сети теплоснабжения БС №5", "duration": 160, "plan_start": "2026-05-21", "plan_end": "2026-10-27", "fact_start": "2025-11-27", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": ["Отопление"]}, {"id": "#1569261", "num": 294, "name": "2.4.3.1.6. Внутренние сети теплоснабжения БС №6", "duration": 120, "plan_start": "2026-06-27", "plan_end": "2026-10-24", "fact_start": "2025-11-27", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": ["Отопление"]}, {"id": "#1569264", "num": 301, "name": "2.4.4.1.1. Вентиляция и дымоудаление БС №1", "duration": 130, "plan_start": "2026-05-25", "plan_end": "2026-10-01", "fact_start": "2026-01-26", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": ["Вентиляция"]}, {"id": "#1569266", "num": 302, "name": "2.4.4.1.2. Вентиляция и дымоудаление БС №2", "duration": 89, "plan_start": "2026-05-25", "plan_end": "2026-08-21", "fact_start": "2026-04-08", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": ["Вентиляция"]}, {"id": "#1569267", "num": 303, "name": "2.4.4.1.3. Вентиляция и дымоудаление БС №3", "duration": 61, "plan_start": "2026-05-25", "plan_end": "2026-07-24", "fact_start": "2026-03-30", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": ["Вентиляция"]}, {"id": "#1569268", "num": 304, "name": "2.4.4.1.4. Вентиляция и дымоудаление БС №4", "duration": 156, "plan_start": "2026-05-25", "plan_end": "2026-10-27", "fact_start": "2025-11-14", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": ["Вентиляция"]}, {"id": "#1569269", "num": 305, "name": "2.4.4.1.5. Вентиляция и дымоудаление БС №5", "duration": 120, "plan_start": "2026-05-25", "plan_end": "2026-09-21", "fact_start": "2025-11-14", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": ["Вентиляция"]}, {"id": "#1569270", "num": 306, "name": "2.4.4.1.6. Вентиляция и дымоудаление БС №6", "duration": 150, "plan_start": "2026-05-10", "plan_end": "2026-10-06", "fact_start": "2026-05-19", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": ["Вентиляция"]}, {"id": "#1569272", "num": 307, "name": "2.4.4.1.7. Вентиляция и дымоудаление Подземная а/стоянка", "duration": 100, "plan_start": "2026-01-15", "plan_end": "2026-04-24", "fact_start": "2026-02-08", "fact_end": null, "contract_status": null, "comment": null, "group": "А/стоянка", "types": ["Вентиляция"]}, {"id": "#1569274", "num": 310, "name": "2.4.5.1.1. Электроснабжение и электроосвещение БС №1", "duration": 210, "plan_start": "2026-03-10", "plan_end": "2026-10-05", "fact_start": "2025-11-27", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569275", "num": 311, "name": "2.4.5.1.2. Электроснабжение и электроосвещение БС №2", "duration": 240, "plan_start": "2026-03-10", "plan_end": "2026-11-04", "fact_start": "2025-11-27", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1569276", "num": 312, "name": "2.4.5.1.3. Электроснабжение и электроосвещение БС №3", "duration": 210, "plan_start": "2026-03-10", "plan_end": "2026-10-05", "fact_start": "2025-11-27", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1569277", "num": 313, "name": "2.4.5.1.4. Электроснабжение и электроосвещение БС №4", "duration": 210, "plan_start": "2026-03-10", "plan_end": "2026-10-05", "fact_start": "2025-11-17", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": []}, {"id": "#1569278", "num": 314, "name": "2.4.5.1.5. Электроснабжение и электроосвещение БС №5", "duration": 240, "plan_start": "2026-03-10", "plan_end": "2026-11-04", "fact_start": "2025-11-17", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1569279", "num": 315, "name": "2.4.5.1.6. Электроснабжение и электроосвещение БС №6", "duration": 180, "plan_start": "2026-05-10", "plan_end": "2026-11-05", "fact_start": "2025-11-17", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1569281", "num": 318, "name": "2.4.5.2.1. Слаботочные системы БС №1", "duration": 210, "plan_start": "2026-03-10", "plan_end": "2026-10-05", "fact_start": "2026-03-01", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 1", "types": []}, {"id": "#1569283", "num": 319, "name": "2.4.5.2.2. Слаботочные системы БС №2", "duration": 240, "plan_start": "2026-03-10", "plan_end": "2026-11-04", "fact_start": "2026-03-01", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 2", "types": []}, {"id": "#1569284", "num": 320, "name": "2.4.5.2.3. Слаботочные системы БС №3", "duration": 210, "plan_start": "2026-03-10", "plan_end": "2026-10-05", "fact_start": "2026-03-01", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 3", "types": []}, {"id": "#1569285", "num": 321, "name": "2.4.5.2.4. Слаботочные системы БС №4", "duration": 210, "plan_start": "2026-03-10", "plan_end": "2026-10-05", "fact_start": "2026-03-17", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 4", "types": []}, {"id": "#1569286", "num": 322, "name": "2.4.5.2.5. Слаботочные системы БС №5", "duration": 240, "plan_start": "2026-03-10", "plan_end": "2026-11-04", "fact_start": "2026-03-17", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 5", "types": []}, {"id": "#1569288", "num": 323, "name": "2.4.5.2.6. Слаботочные системы БС №6", "duration": 180, "plan_start": "2026-03-10", "plan_end": "2026-09-05", "fact_start": "2026-03-17", "fact_end": null, "contract_status": null, "comment": null, "group": "БС 6", "types": []}, {"id": "#1445936", "num": 327, "name": "2.5.1.1. Водоснабжение, в т.ч. ВЗУ, станции второго подъема и резервуары", "duration": 120, "plan_start": "2026-04-15", "plan_end": "2026-08-12", "fact_start": "2025-02-26", "fact_end": null, "contract_status": null, "comment": null, "group": "Сети", "types": []}, {"id": "#1479541", "num": 329, "name": "2.5.1.2.1. Электросети, в т.ч. ТП", "duration": 180, "plan_start": "2026-05-12", "plan_end": "2026-11-07", "fact_start": null, "fact_end": null, "contract_status": null, "comment": null, "group": "Сети", "types": []}, {"id": "#1479543", "num": 331, "name": "2.5.1.3.1. Сети теплоснабжения", "duration": 90, "plan_start": "2026-05-01", "plan_end": "2026-07-29", "fact_start": "2026-05-13", "fact_end": null, "contract_status": null, "comment": null, "group": "Сети", "types": ["Отопление"]}, {"id": "#1479545", "num": 333, "name": "2.5.1.4.1. Ливневая канализация, в т.ч. ЛОС", "duration": 250, "plan_start": "2025-02-15", "plan_end": "2025-10-22", "fact_start": "2025-02-26", "fact_end": null, "contract_status": null, "comment": null, "group": "Сети", "types": []}, {"id": "#1479546", "num": 334, "name": "2.5.1.4.2. Бытовая канализация, в т.ч. ЛОС/ЖУ", "duration": 250, "plan_start": "2025-02-15", "plan_end": "2025-10-22", "fact_start": "2025-02-26", "fact_end": null, "contract_status": null, "comment": null, "group": "Сети", "types": []}, {"id": "#1479556", "num": 341, "name": "2.6.2. Внутриплощадочные дороги и покрытия", "duration": 90, "plan_start": "2026-06-18", "plan_end": "2026-09-15", "fact_start": null, "fact_end": null, "contract_status": "нет", "comment": "до 30 мая", "group": "Благоустройство", "types": ["Благоустройство"]}, {"id": "#1479557", "num": 342, "name": "2.6.3. Озеленение", "duration": 30, "plan_start": "2026-08-07", "plan_end": "2026-09-05", "fact_start": null, "fact_end": null, "contract_status": "нет", "comment": "до 30 мая", "group": "Благоустройство", "types": ["Благоустройство"]}, {"id": "#1479558", "num": 343, "name": "2.6.4. Устройство тротуаров", "duration": 90, "plan_start": "2026-07-01", "plan_end": "2026-09-28", "fact_start": null, "fact_end": null, "contract_status": "нет", "comment": null, "group": "Благоустройство", "types": ["Благоустройство"]}, {"id": "#1479559", "num": 344, "name": "2.6.5. Архитектурное оформление (МАФ, Освещение и пр.)", "duration": 20, "plan_start": "2026-09-10", "plan_end": "2026-09-29", "fact_start": null, "fact_end": null, "contract_status": "да", "comment": null, "group": "Благоустройство", "types": ["Благоустройство"]}, {"id": "#2011146", "num": 346, "name": "2.6.7. Подпорные стены (монолитные)", "duration": 120, "plan_start": "2026-04-15", "plan_end": "2026-08-12", "fact_start": "2026-05-18", "fact_end": null, "contract_status": "да", "comment": null, "group": "Благоустройство", "types": ["Благоустройство"]}], "chart": {"project_start": "2024-09-01", "project_end": "2026-12-05", "project_days": 825, "today_offset": 627, "datasets": {"Общий": {"green_top": 624, "yellow_top": 806, "red_top": 825, "green_date": "2026-05-18", "yellow_date": "2026-11-16", "red_date": "2026-12-05", "counts": {"done": 134, "prog": 63, "upc": 49, "total": 246}}, "БС 1": {"green_top": 572, "yellow_top": 764, "red_top": 790, "green_date": "2026-03-27", "yellow_date": "2026-10-05", "red_date": "2026-10-31", "counts": {"done": 21, "prog": 10, "upc": 5, "total": 36}}, "БС 2": {"green_top": 624, "yellow_top": 806, "red_top": 820, "green_date": "2026-05-18", "yellow_date": "2026-11-16", "red_date": "2026-11-30", "counts": {"done": 22, "prog": 9, "upc": 8, "total": 39}}, "БС 3": {"green_top": 618, "yellow_top": 765, "red_top": 820, "green_date": "2026-05-12", "yellow_date": "2026-10-06", "red_date": "2026-11-30", "counts": {"done": 20, "prog": 9, "upc": 7, "total": 36}}, "БС 4": {"green_top": 565, "yellow_top": 786, "red_top": 786, "green_date": "2026-03-20", "yellow_date": "2026-10-27", "red_date": "2026-10-27", "counts": {"done": 22, "prog": 11, "upc": 3, "total": 36}}, "БС 5": {"green_top": 623, "yellow_top": 794, "red_top": 820, "green_date": "2026-05-17", "yellow_date": "2026-11-04", "red_date": "2026-11-30", "counts": {"done": 22, "prog": 9, "upc": 8, "total": 39}}, "БС 6": {"green_top": 623, "yellow_top": 795, "red_top": 825, "green_date": "2026-05-17", "yellow_date": "2026-11-05", "red_date": "2026-12-05", "counts": {"done": 17, "prog": 7, "upc": 10, "total": 34}}}}}</script>
+<script>
+(function(){
+  const DATA = JSON.parse(document.getElementById('data').textContent);
+  const TODAY = new Date(DATA.today);
+  const fmtDate = s => s ? s.split('-').reverse().join('.') : '—';
+  const STATUS_LABEL = {
+    completed_on_time: 'В срок',
+    completed_late:    'С просрочкой',
+    in_progress:       'В процессе',
+    in_progress_late:  'В процессе, просрочка',
+    upcoming:          'Предстоит',
+  };
+
+  function diffDays(a,b){ return Math.round((b - a) / 86400000); }
+  function fmtMoney(n){
+    if (!n) return '0 ₽';
+    return Math.round(n).toLocaleString('ru-RU') + ' ₽';
+  }
+
+  function compute(r){
+    const ps = r.plan_start ? new Date(r.plan_start) : null;
+    const pe = r.plan_end   ? new Date(r.plan_end)   : null;
+    const fs = r.fact_start ? new Date(r.fact_start) : null;
+    const fe = r.fact_end   ? new Date(r.fact_end)   : null;
+    let status, delay = 0;
+    if (fe){
+      if (pe && fe > pe){ status='completed_late'; delay = diffDays(pe, fe); }
+      else { status='completed_on_time'; delay = 0; }
+    } else if (fs){
+      if (pe && TODAY > pe){ status='in_progress_late'; delay = diffDays(pe, TODAY); }
+      else { status='in_progress'; delay = 0; }
+    } else {
+      status='upcoming'; delay = 0;
+    }
+    return {...r, status, delay};
+  }
+
+  const ROWS = DATA.rows.map(compute);
+
+  // Enrich types: add Сети, Монолит, Окна, Кровля based on code/name patterns
+  function hierCode(name){
+    const m = String(name||'').match(/^([0-9]+(?:\.[0-9]+)*)/);
+    return m ? m[1] : '';
+  }
+  ROWS.forEach(r => {
+    const code = hierCode(r.name);
+    const t = (r.types || []).slice();
+    function add(x){ if (!t.includes(x)) t.push(x); }
+    if (r.group === 'Сети') add('Сети');
+    if (/монолит|каркас|фундаментн|устройство несущ/i.test(r.name)
+        || code.startsWith('2.2.1.2.') || code === '2.2.1.2'
+        || code.startsWith('2.2.1.3.') || code === '2.2.1.3'
+        || code.startsWith('2.2.2.1.') || code === '2.2.2.1') add('Монолит');
+    if (/оконн|остеклен|витраж/i.test(r.name)
+        || code.startsWith('2.2.2.6.1.') || code === '2.2.2.6.1'
+        || code.startsWith('2.2.2.6.2.') || code === '2.2.2.6.2') add('Окна');
+    if (/кровл/i.test(r.name)
+        || code.startsWith('2.2.2.3.') || code === '2.2.2.3') add('Кровля');
+    r.types = t;
+  });
+
+  const GROUP_ORDER = ['БС 1','БС 2','БС 3','БС 4','БС 5','БС 6','А/стоянка'];
+  const TYPE_ORDER  = ['Монолит','Окна','Кровля','Фасады','Отделка МОП','Вентиляция','Отопление','Сети','Благоустройство'];
+  const presentGroups = GROUP_ORDER.filter(g => ROWS.some(r => r.group === g));
+  const presentTypes  = TYPE_ORDER.filter(t => ROWS.some(r => (r.types||[]).includes(t)));
+
+  function groupClass(g){
+    if (g && g.startsWith('БС')) return 'bs';
+    if (g === 'А/стоянка') return 'bs g-as';
+    if (g === 'Благоустройство') return 'bs g-bl';
+    return 'bs g-other';
+  }
+  function groupShort(g){
+    if (!g) return '—';
+    if (g.startsWith('БС')) return g;
+    if (g === 'А/стоянка') return 'А/С';
+    if (g === 'Сети') return 'Сети';
+    if (g === 'Благоустройство') return 'Благоустр.';
+    if (g === 'Отделка квартир') return 'Квартиры';
+    return '—';
+  }
+
+  function planDays(r){
+    if (!r.plan_start || !r.plan_end) return 1;
+    return Math.max(1, Math.round((new Date(r.plan_end) - new Date(r.plan_start)) / 86400000) + 1);
+  }
+
+  const $ = id => document.getElementById(id);
+  $('todayBadge').textContent = 'на ' + fmtDate(DATA.today);
+  $('todayInline').textContent = fmtDate(DATA.today);
+
+  // ---- Multi-select filter state ----
+  const groupFilters  = new Set();
+  const typeFilters   = new Set();
+
+  function noFilters(){ return groupFilters.size === 0 && typeFilters.size === 0; }
+
+  function passes(r){
+    if (groupFilters.size > 0 && !groupFilters.has(r.group)) return false;
+    if (typeFilters.size > 0){
+      const types = r.types || [];
+      if (!types.some(t => typeFilters.has(t))) return false;
+    }
+    return true;
+  }
+
+  // ---- Reusable card renderer for groups/types: name only ----
+  function cardHtml(label){
+    return `<div class="bs-name">${escapeHtml(label)}</div>`;
+  }
+
+  const bsGrid = $('bsGrid');
+  const typesGrid = $('typesGrid');
+
+  function renderBsCards(){
+    bsGrid.innerHTML = presentGroups.map(g => {
+      return `<div class="bs-card" data-group="${escapeHtml(g)}">${cardHtml(g)}</div>`;
+    }).join('');
+    bsGrid.querySelectorAll('.bs-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.help')) return;
+        const g = card.dataset.group;
+        if (groupFilters.has(g)) groupFilters.delete(g); else groupFilters.add(g);
+        syncUi();
+      });
+    });
+  }
+
+  function renderTypeCards(){
+    typesGrid.innerHTML = presentTypes.map(t => {
+      return `<div class="bs-card" data-type="${escapeHtml(t)}">${cardHtml(t)}</div>`;
+    }).join('');
+    typesGrid.querySelectorAll('.bs-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.help')) return;
+        const t = card.dataset.type;
+        if (typeFilters.has(t)) typeFilters.delete(t); else typeFilters.add(t);
+        syncUi();
+      });
+    });
+  }
+
+  // ---- list rendering ----
+  const tb = $('tb'), q = $('q');
+
+  const STATUS_TITLE = {
+    completed_on_time:'В срок',
+    completed_late:'С просрочкой',
+    in_progress:'В процессе',
+    in_progress_late:'Текущие просрочки',
+    upcoming:'Предстоящие',
+  };
+
+  function listTitle(){
+    if (noFilters()) return 'Все активные работы';
+    const parts = [];
+    if (groupFilters.size > 0){
+      parts.push(GROUP_ORDER.filter(g => groupFilters.has(g)).join(', '));
+    }
+    if (typeFilters.size > 0){
+      parts.push(TYPE_ORDER.filter(t => typeFilters.has(t)).join(', '));
+    }
+    return parts.join(' · ');
+  }
+
+  function hierKey(name){
+    const m = String(name||'').match(/^([0-9]+(?:\.[0-9]+)*)/);
+    return m ? m[1].split('.').map(Number) : [];
+  }
+  function sortRows(arr){
+    return arr.slice().sort((a,b)=>{
+      const ap = hierKey(a.name), bp = hierKey(b.name);
+      const len = Math.max(ap.length, bp.length);
+      for (let i=0; i<len; i++){
+        const av = ap[i] ?? 0, bv = bp[i] ?? 0;
+        if (av !== bv) return av - bv;
+      }
+      return 0;
+    });
+  }
+
+  function render(){
+    const term = (q.value||'').trim().toLowerCase();
+    const list = sortRows(ROWS.filter(r => passes(r) && (!term || r.name.toLowerCase().includes(term))));
+    $('listTitle').textContent = listTitle();
+    const totalDelay = list.reduce((a,b)=>a+b.delay,0);
+    let metaParts = [`${list.length} ${plural(list.length,'работа','работы','работ')}`];
+    if (totalDelay) metaParts.push(`${totalDelay.toLocaleString('ru-RU')} дней задержки`);
+    $('listMeta').textContent = metaParts.join(' · ');
+    if (!list.length){
+      tb.innerHTML = '<tr><td class="empty" colspan="7">Ничего не найдено</td></tr>';
+      return;
+    }
+    tb.innerHTML = list.map(r => {
+      const planEnd = r.plan_end ? `<b>${fmtDate(r.plan_end)}</b>` : '—';
+      const planStart = r.plan_start ? fmtDate(r.plan_start) : '—';
+      const factStart = r.fact_start ? fmtDate(r.fact_start) : '—';
+      const factEnd   = r.fact_end ? `<b>${fmtDate(r.fact_end)}</b>` : '—';
+      const delayCell = r.delay > 0
+        ? `<td class="delay">+${r.delay} дн.</td>`
+        : `<td class="delay neutral">—</td>`;
+      const gShort = groupShort(r.group);
+      const gCell = gShort === '—'
+        ? `<td class="bs"><span class="stbadge bs g-other">—</span></td>`
+        : `<td class="bs"><span class="stbadge ${groupClass(r.group)}">${escapeHtml(gShort)}</span></td>`;
+      let contractCell;
+      if (r.contract_status){
+        const v = r.contract_status.toLowerCase();
+        if (v === 'да') contractCell = `<td class="contract"><span class="contract-pill yes">да</span></td>`;
+        else if (v === 'нет') contractCell = `<td class="contract"><span class="contract-pill no">нет</span></td>`;
+        else contractCell = `<td class="contract"><span class="contract-pill empty">${escapeHtml(r.contract_status)}</span></td>`;
+      } else {
+        contractCell = `<td class="contract"><span class="contract-pill empty">—</span></td>`;
+      }
+      const commentCell = r.comment
+        ? `<td class="comment-col">${escapeHtml(r.comment)}</td>`
+        : `<td class="comment-col empty">—</td>`;
+      return `<tr>
+        <td class="num">${r.num ?? ''}</td>
+        <td>${escapeHtml(r.name)}</td>
+        ${gCell}
+        <td class="dates">${planStart} → ${planEnd}</td>
+        <td class="dates">${factStart} → ${factEnd}</td>
+        ${contractCell}
+        ${commentCell}
+      </tr>`;
+    }).join('');
+  }
+
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));}
+  function plural(n,a,b,c){const m=n%100,k=n%10;if(m>10&&m<20)return c;if(k>1&&k<5)return b;if(k===1)return a;return c;}
+
+  // ---- UI binding ----
+  function syncUi(){
+    const totalCard = document.querySelector('.card[data-filter="all"]');
+    if (totalCard) totalCard.classList.toggle('active', noFilters());
+    bsGrid.querySelectorAll('.bs-card').forEach(c => {
+      c.classList.toggle('active', groupFilters.has(c.dataset.group));
+    });
+    typesGrid.querySelectorAll('.bs-card').forEach(c => {
+      c.classList.toggle('active', typeFilters.has(c.dataset.type));
+    });
+    document.getElementById('resetTop').classList.toggle('visible', !noFilters());
+    document.getElementById('resetBs').classList.toggle('visible', groupFilters.size > 0);
+    document.getElementById('resetTypes').classList.toggle('visible', typeFilters.size > 0);
+    render();
+  }
+
+  // Click the single "Всего работ" tile → reset everything
+  document.querySelectorAll('.card[data-filter="all"]').forEach(card => {
+    card.addEventListener('click', () => {
+      groupFilters.clear(); typeFilters.clear();
+      syncUi();
+    });
+  });
+
+  function positionHelp(h){
+    const pop = h.querySelector('.help-popover');
+    if (!pop) return;
+    pop.style.left = '-9999px'; pop.style.top = '0px';
+    const popW = pop.offsetWidth, popH = pop.offsetHeight;
+    const r = h.getBoundingClientRect();
+    const m = 8;
+    let left = r.right + 6 - popW;
+    if (left < m) left = m;
+    if (left + popW > window.innerWidth - m) left = window.innerWidth - m - popW;
+    let top = r.bottom + 8;
+    if (top + popH > window.innerHeight - m) top = r.top - 8 - popH;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+  document.addEventListener('mouseover', e => {
+    const h = e.target.closest && e.target.closest('.help');
+    if (!h || h.classList.contains('hovered')) return;
+    document.querySelectorAll('.help.hovered').forEach(x => x.classList.remove('hovered'));
+    h.classList.add('hovered');
+    positionHelp(h);
+  });
+  document.addEventListener('mouseout', e => {
+    const h = e.target.closest && e.target.closest('.help');
+    if (!h) return;
+    if (e.relatedTarget && h.contains(e.relatedTarget)) return;
+    h.classList.remove('hovered');
+  });
+  document.addEventListener('click', e => {
+    const h = e.target.closest('.help');
+    if (h){
+      e.stopPropagation();
+      const wasOpen = h.classList.contains('open');
+      document.querySelectorAll('.help.open').forEach(x => x.classList.remove('open'));
+      if (!wasOpen){ h.classList.add('open'); positionHelp(h); }
+      return;
+    }
+    document.querySelectorAll('.help.open').forEach(x => x.classList.remove('open'));
+  });
+  window.addEventListener('scroll', () => {
+    document.querySelectorAll('.help.hovered, .help.open').forEach(h => positionHelp(h));
+  }, true);
+  window.addEventListener('resize', () => {
+    document.querySelectorAll('.help.hovered, .help.open').forEach(h => positionHelp(h));
+  });
+
+  document.getElementById('resetTop').addEventListener('click', () => {
+    groupFilters.clear(); typeFilters.clear();
+    syncUi();
+  });
+  document.getElementById('resetBs').addEventListener('click', () => {
+    groupFilters.clear(); syncUi();
+  });
+  document.getElementById('resetTypes').addEventListener('click', () => {
+    typeFilters.clear(); syncUi();
+  });
+
+  q.addEventListener('input', render);
+  renderBsCards();
+  renderTypeCards();
+  syncUi();
+
+  // ---- Progress chart ----
+  const CHART = DATA.chart;
+  let currentBs = 'Общий';
+  function renderProgressChart(){
+    const ds = CHART.datasets[currentBs];
+    if (!ds) return;
+    const totalDays = CHART.project_days;
+    const greenPct  = (ds.green_top / totalDays) * 100;
+    const yellowPct = ((ds.yellow_top - ds.green_top) / totalDays) * 100;
+    const redPct    = ((ds.red_top - ds.yellow_top) / totalDays) * 100;
+    $('progGreen').style.width  = greenPct + '%';
+    $('progYellow').style.width = yellowPct + '%';
+    $('progRed').style.width    = redPct + '%';
+    const todayPct = Math.max(0, Math.min(100, (CHART.today_offset / totalDays) * 100));
+    $('progToday').style.left = `calc(${todayPct}% - 1px)`;
+    $('progTodayLabel').textContent = 'сегодня · ' + fmtDate(DATA.today);
+    $('progStartDate').textContent = fmtDate(CHART.project_start);
+    $('progEndDate').textContent   = fmtDate(CHART.project_end);
+    $('progDoneDays').textContent = ds.green_top.toLocaleString('ru-RU');
+    $('progDonePct').textContent  = greenPct.toFixed(1).replace('.', ',') + '%';
+    $('progDoneDate').textContent = fmtDate(ds.green_date) || '—';
+    const progDays = ds.yellow_top - ds.green_top;
+    $('progProgDays').textContent = progDays.toLocaleString('ru-RU');
+    $('progProgPct').textContent  = yellowPct.toFixed(1).replace('.', ',') + '%';
+    $('progProgDate').textContent = fmtDate(ds.yellow_date) || '—';
+    const upcDays = ds.red_top - ds.yellow_top;
+    $('progUpcDays').textContent  = upcDays.toLocaleString('ru-RU');
+    $('progUpcPct').textContent   = redPct.toFixed(1).replace('.', ',') + '%';
+    $('progUpcDate').textContent  = fmtDate(ds.red_date) || '—';
+  }
+  function renderMonthScale(){
+    const el = $('progScale');
+    if (!el) return;
+    el.innerHTML = '';
+    const start = new Date(CHART.project_start);
+    const end   = new Date(CHART.project_end);
+    const total = end.getTime() - start.getTime();
+    const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+    let cur = new Date(start.getFullYear(), start.getMonth(), 1);
+    if (cur < start) cur = new Date(cur.getFullYear(), cur.getMonth()+1, 1);
+    while (cur <= end){
+      const pct = ((cur.getTime() - start.getTime()) / total) * 100;
+      const isJan = cur.getMonth() === 0;
+      const label = months[cur.getMonth()] + (isJan ? ' ' + cur.getFullYear() : '');
+      const div = document.createElement('div');
+      div.className = 'prog-month-tick' + (isJan ? ' year-tick' : '');
+      div.style.left = pct + '%';
+      div.innerHTML = `<span class="lbl">${label}</span>`;
+      el.appendChild(div);
+      cur = new Date(cur.getFullYear(), cur.getMonth()+1, 1);
+    }
+  }
+
+  document.querySelectorAll('.prog-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      currentBs = chip.dataset.bs;
+      document.querySelectorAll('.prog-chip').forEach(c => c.classList.toggle('active', c === chip));
+      renderProgressChart();
+    });
+  });
+  renderMonthScale();
+  renderProgressChart();
+
+  // ---- Theme toggle ----
+  const themeBtn = document.getElementById('themeToggle');
+  function applyTheme(t){
+    document.body.classList.toggle('light', t === 'light');
+    themeBtn.textContent = t === 'light' ? '☀️' : '🌙';
+  }
+  applyTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
+  themeBtn.addEventListener('click', () => {
+    const next = document.body.classList.contains('light') ? 'dark' : 'light';
+    localStorage.setItem('theme', next);
+    applyTheme(next);
+  });
+})();
+</script>
+</body>
+</html>
